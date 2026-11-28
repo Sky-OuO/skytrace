@@ -47,7 +47,7 @@ rejected --再提交--> pending_review
 | role | varchar(32) | `author` 或 `reviewer`，`ck_users_role` |
 | created_at | timestamptz | |
 
-没有注册接口。演示帐号由 `python -m app.seed` 写入。
+注册走页面 `/register` 和 `POST /api/v1/auth/register`。新用户角色固定为 `author`，`is_superuser` 为 false，密码只存哈希。演示帐号仍由 `python -m app.seed` 写入。
 
 ## access_tokens
 

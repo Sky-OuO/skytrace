@@ -3,7 +3,7 @@
 {% block content %}
   <div class="narrow">
     <h1 class="page-title">登录</h1>
-    <p class="lede">只接受预置帐号。没有注册入口。</p>
+    <p class="lede">用邮箱和密码登录。</p>
     {% if error %}
       <p role="alert" class="field-error">{{ error }}</p>
     {% endif %}
@@ -19,5 +19,6 @@
         <button class="btn" type="submit">登录</button>
       </div>
     </form>
+    <p class="quiet"><a href="/register?next={{ next|urlencode }}">没有帐号，去注册</a></p>
   </div>
 {% endblock %}

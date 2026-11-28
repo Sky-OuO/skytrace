@@ -18,13 +18,14 @@ from app.auth.deps import (
     require_user,
 )
 from app.auth.manager import UserManager
+from app.auth.registration import RegistrationError, register_author
 from app.catalog import CHANNELS, CHANNEL_CODES, FACET_NAMES, FACETS
 from app.config import get_settings
 from app.db import get_session
 from app.domain import NOTE_TYPES, UNSORTED_SLUG
 from app.errors import ApiError
 from app.models import Media, Note, Subject, Tag, User
-from app.schemas import DecideIn, LoginIn, NoteWriteIn
+from app.schemas import DecideIn, LoginIn, NoteWriteIn, RegisterIn
 from app.services.storage import preview_url_for, read_upload, store_image
 from app.services.feed import load_feed
 from app.services.publishing import find_topics
@@ -80,6 +81,22 @@ def subject_payload(subject: Subject) -> dict[str, Any]:
 
 def user_payload(user: User) -> dict[str, Any]:
     return {"id": user.id, "display_name": user.display_name, "role": user.role}
+
+
+@router.post("/auth/register", tags=["auth"])
+async def register(
+    body: RegisterIn,
+    session: AsyncSession = Depends(get_session),
+    strategy: DatabaseStrategy = Depends(get_database_strategy),
+) -> JSONResponse:
+    try:
+        user = await register_author(session, body.email, body.password, body.display_name)
+    except RegistrationError as exc:
+        raise ApiError(exc.status_code, exc.code, exc.message) from exc
+    token = await strategy.write_token(user)
+    response = JSONResponse(jsonable_encoder(user_payload(user)))
+    apply_login_cookie(response, token)
+    return response
 
 
 @router.post("/auth/login", tags=["auth"])
