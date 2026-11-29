@@ -243,6 +243,9 @@ async def test_new_author_note_stays_pending_until_reviewer_approves(client):
     mine = await client.get("/me?notice=pending")
     assert "待审" in mine.text
     assert CAPTION in mine.text
+    mine_item = _block(mine.text, r"<li>[\s\S]*?</li>", CAPTION)
+    assert "/media/uploads/" in mine_item
+    assert "示例图" not in mine_item
 
     home = await client.get("/")
     topic = await client.get("/s/window-light-portrait")
@@ -265,6 +268,9 @@ async def test_new_author_note_stays_pending_until_reviewer_approves(client):
     assert reviewer.status_code == 200
     assert "审核台" in reviewer.text
     assert CAPTION in reviewer.text
+    review_card = _block(reviewer.text, r'<article class="review-card"[\s\S]*?</article>', CAPTION)
+    assert "/media/uploads/" in review_card
+    assert "示例图" not in review_card
     tickets = (await client.get("/api/v1/review/tickets")).json()
     ticket = next(item for item in tickets["items"] if CAPTION in item["note"]["title"])
     decision = await client.post(
@@ -282,6 +288,8 @@ async def test_new_author_note_stays_pending_until_reviewer_approves(client):
     card = _block(home.text, r'<a class="card"[\s\S]*?</a>', CAPTION)
     assert card
     assert "/media/uploads/" in card
+    assert "示例图" not in card
+    assert 'class="sample-flag">示例图' in home.text
     image_src = re.search(r'src="([^"]+)"', card).group(1)
     image = await client.get(image_src)
     assert image.status_code == 200
@@ -291,5 +299,7 @@ async def test_new_author_note_stays_pending_until_reviewer_approves(client):
     article = _block(topic.text, r"<article[\s\S]*?</article>", CAPTION)
     assert article
     assert image_src in article
+    assert "示例图" not in article
+    assert 'class="sample-flag pad">示例图' in topic.text
     visible = (await client.get("/api/v1/subjects/window-light-portrait/notes", params={"type": "finished"})).json()
     assert any(CAPTION in item["title"] for item in visible["items"])

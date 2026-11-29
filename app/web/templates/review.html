@@ -6,6 +6,12 @@
   {% if tickets %}
     {% for ticket in tickets %}
       <article class="review-card">
+        {% if ticket.note.media %}
+          {% set shot = ticket.note.media[0] %}
+          <span class="frame shot-preview" style="aspect-ratio: {{ shot.width or 3 }} / {{ shot.height or 4 }};">
+            <img src="{{ shot.preview_url }}" alt="{{ shot.alt or ticket.note.title }}" width="{{ shot.width or 800 }}" height="{{ shot.height or 600 }}" loading="lazy" decoding="async">
+          </span>
+        {% endif %}
         <div class="pad">
           <p class="meta">{{ ticket.note.author.display_name }} · {{ ticket.note.type_name }}</p>
           <h2 class="block-title">{{ ticket.note.title }}</h2>

@@ -37,7 +37,7 @@ async def _bootstrap() -> None:
         from alembic.config import Config
 
         command.upgrade(Config("alembic.ini"), "head")
-    await seed(prune=True)
+    await seed(prune=False)
 
 
 if __name__ == "__main__":

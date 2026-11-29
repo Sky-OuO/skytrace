@@ -919,6 +919,10 @@ body.menu-open { overflow: hidden; }
 }
 .toast.is-on { opacity: 1; transform: none; }
 
+.shot-preview { max-width: 280px; }
+.review-card > .shot-preview { margin: 16px 16px 0; }
+.note-list .shot-preview { margin-bottom: 16px; }
+
 .note-list { margin: 16px 0 0; padding: 0; list-style: none; }
 .note-list li { padding: 16px; }
 .search-row { display: flex; gap: 8px; margin-top: 16px; }

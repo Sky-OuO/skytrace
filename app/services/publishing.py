@@ -17,6 +17,7 @@ from app.domain import (
 )
 from app.errors import ApiError
 from app.models import Media, Note, NoteTag, ReviewTicket, Subject, SubjectExample, Tag, User
+from app.services.storage import display_alt, is_sample_image, preview_url_for
 
 STATUS_LABELS = {
     "draft": "草稿",
@@ -109,7 +110,17 @@ async def subject_by_slug(session: AsyncSession, slug: str) -> Subject | None:
     return result.scalar_one_or_none()
 
 
-def note_payload(note: Note, author: User | None = None) -> dict:
+def _photo_preview(media: Media, fallback: str = "") -> dict:
+    return {
+        "preview_url": preview_url_for(media.storage_key),
+        "alt": display_alt(media.storage_key, media.alt, fallback),
+        "width": media.width,
+        "height": media.height,
+        "sample": is_sample_image(media.storage_key),
+    }
+
+
+def note_payload(note: Note, author: User | None = None, photos: list[Media] | None = None) -> dict:
     payload = {
         "id": note.id,
         "subject_id": note.subject_id,
@@ -127,7 +138,26 @@ def note_payload(note: Note, author: User | None = None) -> dict:
     }
     if author is not None:
         payload["author"] = {"id": author.id, "display_name": author.display_name}
+    if photos is not None:
+        payload["media"] = [_photo_preview(item, note.title) for item in photos[:1]]
     return payload
+
+
+async def _first_photos(session: AsyncSession, note_ids: list[UUID]) -> dict[UUID, Media]:
+    if not note_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(Media)
+            .where(Media.note_id.in_(note_ids), Media.role == "photo")
+            .order_by(Media.created_at, Media.id)
+        )
+    ).scalars()
+    found: dict[UUID, Media] = {}
+    for media in rows:
+        if media.note_id is not None and media.note_id not in found:
+            found[media.note_id] = media
+    return found
 
 
 async def create_note(
@@ -327,14 +357,16 @@ async def pending_tickets(session: AsyncSession) -> list[dict]:
             .order_by(ReviewTicket.submitted_at)
         )
     ).all()
+    photos = await _first_photos(session, [note.id for _, note, _, _ in rows])
     items = []
     for ticket, note, author, subject in rows:
+        shot = photos.get(note.id)
         items.append(
             {
                 "id": ticket.id,
                 "status": ticket.status,
                 "submitted_at": ticket.submitted_at,
-                "note": note_payload(note, author),
+                "note": note_payload(note, author, photos=[shot] if shot is not None else []),
                 "subject": {"id": subject.id, "slug": subject.slug, "name": subject.name},
                 "unsorted": subject.slug == UNSORTED_SLUG,
             }
@@ -351,9 +383,11 @@ async def my_notes(session: AsyncSession, user: User) -> list[dict]:
             .order_by(Note.updated_at.desc())
         )
     ).all()
+    photos = await _first_photos(session, [note.id for note, _ in rows])
     items = []
     for note, subject in rows:
-        payload = note_payload(note, user)
+        shot = photos.get(note.id)
+        payload = note_payload(note, user, photos=[shot] if shot is not None else [])
         payload["subject"] = {"id": subject.id, "slug": subject.slug, "name": subject.name}
         payload["unsorted"] = subject.slug == UNSORTED_SLUG
         items.append(payload)

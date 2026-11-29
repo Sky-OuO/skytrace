@@ -15,7 +15,7 @@ from app.catalog import TAGS
 from app.config import get_settings
 from app.db import ensure_schema, make_engine, make_session_factory
 from app.domain import UNSORTED_SLUG, SubjectGuide, SubjectSeed
-from app.models import Media, Note, NoteTag, ReviewTicket, Subject, SubjectExample, SubjectTag, Tag, User
+from app.models import Media, Note, Subject, SubjectExample, SubjectTag, Tag, User
 from app.seed_works import seed_works
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,23 +171,21 @@ async def _ensure_unsorted(session: AsyncSession, author_id) -> None:
     subject.tagline = "还没挂上题材的投稿。只在审核台可见。"
 
 
-async def _delete_subject_tree(session: AsyncSession, subject: Subject) -> None:
-    """连同示例图和示例笔记一起去掉，避免旧种子混进新清单。"""
+async def _delete_subject_tree(session: AsyncSession, subject: Subject) -> bool:
+    """删除没有笔记的旧题材。有笔记时整棵留下，笔记和图片都不动。"""
+    note_count = await session.scalar(select(func.count()).select_from(Note).where(Note.subject_id == subject.id))
+    if note_count:
+        return False
+    media_ids = list((await session.execute(select(Media.id).where(Media.subject_id == subject.id))).scalars())
     subject.cover_media_id = None
     await session.flush()
-    note_ids = list((await session.execute(select(Note.id).where(Note.subject_id == subject.id))).scalars())
-    if note_ids:
-        await session.execute(delete(ReviewTicket).where(ReviewTicket.note_id.in_(note_ids)))
-        await session.execute(delete(NoteTag).where(NoteTag.note_id.in_(note_ids)))
-        media_ids = list((await session.execute(select(Media.id).where(Media.note_id.in_(note_ids)))).scalars())
-        if media_ids:
-            await session.execute(update(Subject).where(Subject.cover_media_id.in_(media_ids)).values(cover_media_id=None))
-        await session.execute(delete(Media).where(Media.note_id.in_(note_ids)))
-        await session.execute(delete(Note).where(Note.id.in_(note_ids)))
-    await session.execute(delete(Media).where(Media.subject_id == subject.id))
+    if media_ids:
+        await session.execute(update(Subject).where(Subject.cover_media_id.in_(media_ids)).values(cover_media_id=None))
+        await session.execute(delete(Media).where(Media.id.in_(media_ids)))
     await session.execute(delete(SubjectExample).where(SubjectExample.subject_id == subject.id))
     await session.execute(delete(SubjectTag).where(SubjectTag.subject_id == subject.id))
     await session.delete(subject)
+    return True
 
 
 async def _prune(session: AsyncSession, keep_slugs: set[str]) -> int:
@@ -198,7 +196,10 @@ async def _prune(session: AsyncSession, keep_slugs: set[str]) -> int:
     for subject in list(result.scalars()):
         if subject.slug in keep_slugs:
             continue
-        await _delete_subject_tree(session, subject)
+        deleted = await _delete_subject_tree(session, subject)
+        if not deleted:
+            print(f"题材仍有笔记，已跳过：{subject.slug}")
+            continue
         removed += 1
         print(f"已移除不在编辑清单里的题材：{subject.slug}")
     return removed
@@ -262,7 +263,11 @@ async def seed(path: Path | None = None, *, prune: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="导入 SkyTrace 题材种子")
     parser.add_argument("--subjects", default=str(DEFAULT_SUBJECTS), help="题材 JSON 路径")
-    parser.add_argument("--prune", action="store_true", help="删除不在 JSON 里、且没有笔记的旧题材")
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="删除不在 JSON 里、且没有笔记的旧题材；仍有笔记的跳过，笔记和图片都保留",
+    )
     args = parser.parse_args()
     asyncio.run(seed(Path(args.subjects), prune=args.prune))
 
