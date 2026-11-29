@@ -1,6 +1,7 @@
 """浏览器回归：记一笔必须 POST 到表单的 action 地址，不能打到名为 action 的按钮。"""
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -108,6 +109,8 @@ def test_publish_posts_to_the_form_action_and_can_be_approved(live_server, tmp_p
         page.fill("#body", SENTENCE)
         page.check('input[name="portrait_auth"]')
         page.get_by_role("button", name="提交").click()
+        page.wait_for_url(re.compile(r"/me\?notice=pending"))
+        page.locator(".note-list li", has_text=SENTENCE).locator("img").wait_for()
         page.locator(".toast.is-on").filter(has_text="待审").wait_for()
 
         publish_posts = [url for url in posts if url.rstrip("/").endswith("/publish")]
@@ -122,6 +125,7 @@ def test_publish_posts_to_the_form_action_and_can_be_approved(live_server, tmp_p
         page.wait_for_load_state("networkidle")
         page.goto(live_server + "/review")
         card = page.locator(".review-card", has_text=SENTENCE)
+        card.locator("img").wait_for()
         card.get_by_role("button", name="通过").click()
         page.locator(".toast.is-on").filter(has_text="已通过").wait_for()
 

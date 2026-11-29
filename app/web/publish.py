@@ -207,7 +207,7 @@ async def accept_publish(
                     width=stored.width,
                     height=stored.height,
                     role="photo",
-                    alt=f"{note.title}，示例图",
+                    alt=(note.title or "上传的图片").strip(),
                     note_id=note.id,
                     subject_id=subject.id,
                     created_by=user.id,

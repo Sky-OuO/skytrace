@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from app.models import Subject
@@ -6,6 +7,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 AUTHOR = {"email": "author@skytrace.local", "password": "author-demo-pass"}
 REVIEWER = {"email": "reviewer@skytrace.local", "password": "reviewer-demo-pass"}
+
+
+def _block(html: str, pattern: str, needle: str) -> str:
+    for match in re.finditer(pattern, html):
+        if needle in match.group(0):
+            return match.group(0)
+    return ""
 
 
 def _png() -> bytes:
@@ -50,11 +58,18 @@ async def test_author_submits_and_reviewer_approves_into_feed(client, engine):
     me = await client.get("/me?notice=pending")
     assert "待审" in me.text
     assert "阴天侧窗，人侧坐" in me.text
+    mine = _block(me.text, r"<li>[\s\S]*?</li>", "阴天侧窗，人侧坐")
+    assert "/media/uploads/" in mine
+    assert "示例图" not in mine
     feed = (await client.get("/api/v1/feed", params={"channel": "portrait"})).json()
     assert all("阴天侧窗，人侧坐" not in item["title"] + item["tip"] for item in feed["items"])
 
     await client.post("/api/v1/auth/logout")
     await client.post("/api/v1/auth/login", json=REVIEWER)
+    queue = await client.get("/review")
+    review_card = _block(queue.text, r'<article class="review-card"[\s\S]*?</article>', "阴天侧窗，人侧坐")
+    assert "/media/uploads/" in review_card
+    assert "示例图" not in review_card
     tickets = (await client.get("/api/v1/review/tickets")).json()
     mine = next(item for item in tickets["items"] if "阴天侧窗，人侧坐" in item["note"]["title"])
     decision = await client.post(
@@ -67,6 +82,15 @@ async def test_author_submits_and_reviewer_approves_into_feed(client, engine):
     assert any("阴天侧窗，人侧坐" in item["title"] for item in visible["items"])
     home = await client.get("/")
     assert "阴天侧窗，人侧坐" in home.text
+    card = _block(home.text, r'<a class="card"[\s\S]*?</a>', "阴天侧窗，人侧坐")
+    assert "/media/uploads/" in card
+    assert "示例图" not in card
+    assert 'class="sample-flag">示例图' in home.text
+    topic = await client.get("/s/window-light-portrait")
+    article = _block(topic.text, r"<article[\s\S]*?</article>", "阴天侧窗，人侧坐")
+    assert "/media/uploads/" in article
+    assert "示例图" not in article
+    assert 'class="sample-flag pad">示例图' in topic.text
 
 
 async def test_unsorted_cannot_be_approved_until_reassigned(client, engine):

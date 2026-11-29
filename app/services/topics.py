@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain import NOTE_TYPE_NAMES, TOPIC_SECTIONS, UNSORTED_SLUG
 from app.models import Media, Note, Subject, SubjectExample, User
-from app.services.storage import preview_url_for
+from app.services.storage import display_alt, is_sample_image, preview_url_for
 
 FIELD_LABELS = {
     "arrival": "怎么到达",
@@ -57,10 +57,11 @@ def _media_payload(media: Media) -> dict:
     return {
         "id": media.id,
         "preview_url": preview_url_for(media.storage_key),
-        "alt": media.alt or "",
+        "alt": display_alt(media.storage_key, media.alt),
         "role": media.role,
         "width": media.width,
         "height": media.height,
+        "sample": is_sample_image(media.storage_key),
     }
 
 

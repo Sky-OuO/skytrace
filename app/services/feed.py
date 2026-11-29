@@ -11,7 +11,7 @@ from app.catalog import CHANNEL_CODES
 from app.domain import UNSORTED_SLUG
 from app.errors import ApiError
 from app.models import Media, Note, Subject, User
-from app.services.storage import preview_url_for
+from app.services.storage import display_alt, is_sample_image, preview_url_for
 
 
 def encode_cursor(published_at: datetime, note_id: UUID) -> str:
@@ -89,7 +89,8 @@ async def load_feed(
                 "image": None if media is None else preview_url_for(media.storage_key),
                 "width": None if media is None else media.width,
                 "height": None if media is None else media.height,
-                "alt": note.title if media is None or not media.alt else media.alt,
+                "alt": note.title if media is None else display_alt(media.storage_key, media.alt, note.title),
+                "sample": media is not None and is_sample_image(media.storage_key),
                 "published_at": note.published_at,
             }
         )

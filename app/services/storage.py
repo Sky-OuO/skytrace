@@ -45,6 +45,22 @@ def preview_url_for(storage_key: str) -> str:
     return f"{base}/{storage_key}"
 
 
+def is_sample_image(storage_key: str | None) -> bool:
+    """编辑种子图画在 seed/ 下。用户上传走 uploads/，不能再标成示例图。"""
+    return bool(storage_key) and storage_key.startswith("seed/")
+
+
+def display_alt(storage_key: str | None, alt: str | None, fallback: str = "") -> str:
+    text = (alt or "").strip()
+    if text and not is_sample_image(storage_key):
+        suffix = "，示例图"
+        if text.endswith(suffix):
+            text = text[: -len(suffix)].strip()
+        elif text == "示例图":
+            text = ""
+    return text or fallback
+
+
 async def read_upload(upload: UploadFile, limit: int | None = None) -> bytes:
     max_bytes = get_settings().media_max_bytes if limit is None else limit
     chunks: list[bytes] = []

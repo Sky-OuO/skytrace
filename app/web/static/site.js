@@ -378,11 +378,17 @@
       var data = formData(form, submitter);
       var buttons = form.querySelectorAll("button");
       buttons.forEach(function (button) { button.disabled = true; });
-      fetch(formAction(form), { method: "POST", body: data, redirect: "manual", credentials: "same-origin" })
+      var navigating = false;
+      fetch(formAction(form), { method: "POST", body: data, credentials: "same-origin" })
         .then(function (response) {
-          if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
-            var draft = submitter && submitter.value === "draft";
-            toast(draft ? "已存成草稿。" : "已收到，当前是待审。还不会出现在首页。");
+          if (response.redirected && response.url) {
+            navigating = true;
+            window.location.assign(response.url);
+            return;
+          }
+          if (response.status >= 300 && response.status < 400) {
+            navigating = true;
+            window.location.assign(response.headers.get("Location") || "/me");
             return;
           }
           return response.text().then(function (html) {
@@ -392,7 +398,9 @@
           });
         })
         .catch(function () { toast("网络没有送出去"); })
-        .finally(function () { buttons.forEach(function (button) { button.disabled = false; }); });
+        .finally(function () {
+          if (!navigating) buttons.forEach(function (button) { button.disabled = false; });
+        });
     }, true);
   }
 
@@ -413,7 +421,8 @@
               var empty = document.createElement("p");
               empty.className = "empty-note";
               empty.textContent = "当前没有待处理工单。";
-              document.querySelector(".wrap").appendChild(empty);
+              var host = document.getElementById("content");
+              if (host) host.appendChild(empty);
             }
             return;
           }

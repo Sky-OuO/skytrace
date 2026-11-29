@@ -50,7 +50,7 @@
             style="view-transition-name: shot-{{ highlight.id }}"
           >
         </span>
-        <p class="sample-flag pad">示例图</p>
+        {% if highlight.media[0].sample %}<p class="sample-flag pad">示例图</p>{% endif %}
       {% endif %}
       <div class="pad">
         <h2 class="block-title">{{ highlight.title }}</h2>
@@ -98,7 +98,7 @@
             <span class="frame" style="aspect-ratio: {{ note.media[0].width or 3 }} / {{ note.media[0].height or 4 }};">
               <img src="{{ note.media[0].preview_url }}" alt="{{ note.media[0].alt or note.title }}" width="{{ note.media[0].width or 800 }}" height="{{ note.media[0].height or 600 }}" loading="lazy" decoding="async" data-shot="{{ note.id }}">
             </span>
-            <p class="sample-flag pad">示例图</p>
+            {% if note.media[0].sample %}<p class="sample-flag pad">示例图</p>{% endif %}
           {% endif %}
           <div class="pad">
             <h3 class="block-title">{{ note.title }}</h3>

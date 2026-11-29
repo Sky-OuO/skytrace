@@ -17,6 +17,6 @@
     <strong class="card-title">{{ card.title }}</strong>
     <span class="topic-name">{{ card.topic }}</span>
     <span class="meta">{{ card.author }}{% if card.tip %} · {{ card.tip }}{% endif %}</span>
-    <span class="sample-flag">示例图</span>
+    {% if card.sample %}<span class="sample-flag">示例图</span>{% endif %}
   </span>
 </a>
