@@ -20,6 +20,13 @@
           {% if note.unsorted %}<span class="tag">待归类</span>{% endif %}
           <p class="meta">{{ note.subject.name }} · {{ note.type_name }}</p>
           {% if note.body %}<p>{{ note.body }}</p>{% endif %}
+          {% if note.status == "draft" %}
+            <p class="meta"><a href="/publish/{{ note.id }}">继续编辑</a></p>
+          {% elif note.status == "rejected" %}
+            <p class="meta"><a href="/publish/{{ note.id }}">修改后再提交</a></p>
+          {% elif note.status == "pending_review" %}
+            <p class="meta">待审期间不能改</p>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>

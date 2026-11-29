@@ -138,3 +138,80 @@ def test_publish_posts_to_the_form_action_and_can_be_approved(live_server, tmp_p
     finally:
         browser.close()
         playwright.stop()
+
+
+def test_draft_can_be_edited_and_resubmitted(live_server, tmp_path):
+    pytest.importorskip("playwright.sync_api")
+    chrome = _chrome()
+    if chrome is None:
+        pytest.skip("没有安装 Chrome 或 Chromium")
+    from playwright.sync_api import sync_playwright
+
+    image = tmp_path / "draft.png"
+    _png(image)
+    sentence = "浏览器草稿先存再改一句窗距"
+    revised = "浏览器草稿改成侧坐后再交"
+
+    try:
+        playwright = sync_playwright().start()
+        browser = playwright.chromium.launch(executable_path=chrome, args=["--no-sandbox", "--disable-gpu"])
+    except Exception as exc:
+        pytest.skip(f"浏览器起不来：{exc}")
+
+    try:
+        page = browser.new_page()
+        page.goto(live_server + "/login")
+        page.fill("#email", AUTHOR["email"])
+        page.fill("#password", AUTHOR["password"])
+        page.get_by_role("button", name="登录").click()
+        page.wait_for_load_state("networkidle")
+
+        page.goto(live_server + "/publish?subject=window-light-portrait")
+        page.set_input_files("#image", str(image))
+        page.fill("#body", sentence)
+        page.check('input[name="portrait_auth"]')
+        page.get_by_role("button", name="存草稿").click()
+        page.wait_for_url(re.compile(r"/me\?notice=draft"))
+        row = page.locator(".note-list li", has_text=sentence)
+        row.locator("img").wait_for()
+        row.get_by_role("link", name="继续编辑").click()
+        page.wait_for_url(re.compile(r"/publish/"))
+        assert "这是草稿" in page.content()
+        assert page.locator("#body").input_value() == sentence
+        assert page.locator("#preview").is_visible()
+
+        page.fill("#body", revised)
+        page.get_by_role("button", name="提交").click()
+        page.wait_for_url(re.compile(r"/me\?notice=pending"))
+        pending = page.locator(".note-list li", has_text=revised)
+        pending.get_by_text("待审期间不能改").wait_for()
+        assert pending.get_by_role("link").count() == 0
+
+        page.goto(live_server + "/logout")
+        page.goto(live_server + "/login")
+        page.fill("#email", REVIEWER["email"])
+        page.fill("#password", REVIEWER["password"])
+        page.get_by_role("button", name="登录").click()
+        page.wait_for_load_state("networkidle")
+        page.goto(live_server + "/review")
+        card = page.locator(".review-card", has_text=revised)
+        card.get_by_role("button", name="驳回").click()
+        page.locator(".toast.is-on").filter(has_text="已驳回").wait_for()
+
+        page.goto(live_server + "/logout")
+        page.goto(live_server + "/login")
+        page.fill("#email", AUTHOR["email"])
+        page.fill("#password", AUTHOR["password"])
+        page.get_by_role("button", name="登录").click()
+        page.wait_for_load_state("networkidle")
+        page.goto(live_server + "/me")
+        rejected = page.locator(".note-list li", has_text=revised)
+        rejected.get_by_role("link", name="修改后再提交").click()
+        page.wait_for_url(re.compile(r"/publish/"))
+        assert "按驳回意见改完" in page.content()
+        page.get_by_role("button", name="存草稿").click()
+        page.wait_for_url(re.compile(r"/me\?notice=draft"))
+        page.locator(".note-list li", has_text=revised).get_by_role("link", name="继续编辑").wait_for()
+    finally:
+        browser.close()
+        playwright.stop()

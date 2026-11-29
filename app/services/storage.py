@@ -51,13 +51,9 @@ def is_sample_image(storage_key: str | None) -> bool:
 
 
 def display_alt(storage_key: str | None, alt: str | None, fallback: str = "") -> str:
+    """返回 alt 原文。是不是示例图只看 is_sample_image(storage_key)，不从文案里剥。"""
+    del storage_key
     text = (alt or "").strip()
-    if text and not is_sample_image(storage_key):
-        suffix = "，示例图"
-        if text.endswith(suffix):
-            text = text[: -len(suffix)].strip()
-        elif text == "示例图":
-            text = ""
     return text or fallback
 
 

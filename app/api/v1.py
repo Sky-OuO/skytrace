@@ -32,7 +32,13 @@ from app.services.publishing import find_topics
 from app.services.publishing import create_note as create_note_row
 from app.services.publishing import decide_ticket as decide_ticket_row
 from app.services.publishing import my_notes as list_my_notes
-from app.services.publishing import note_payload, pending_tickets, submit_note as submit_note_row, update_note as update_note_row
+from app.services.publishing import (
+    ensure_note_editable,
+    pending_tickets,
+    serialize_note,
+    submit_note as submit_note_row,
+    update_note as update_note_row,
+)
 from app.services.search import parse_query, search_all
 from app.services.topics import notes_for_subject, public_subject
 
@@ -222,16 +228,15 @@ async def upload_media(
         raise ApiError(400, "VALIDATION_ERROR", "媒体角色不合法")
     if alt is not None and len(alt) > 500:
         raise ApiError(400, "VALIDATION_ERROR", "alt 过长")
-    data = await read_upload(file)
-    stored = store_image(data)
     if note_id is not None:
         note = await session.get(Note, note_id)
         if note is None:
             raise ApiError(404, "NOT_FOUND", "笔记不存在")
         if note.author_id != user.id:
             raise ApiError(403, "FORBIDDEN", "只能给自己的笔记加图")
-        if note.status == "approved":
-            raise ApiError(409, "CONFLICT", "已过审笔记不能直接修改")
+        ensure_note_editable(note)
+    data = await read_upload(file)
+    stored = store_image(data)
     media = Media(
         storage_key=stored.storage_key,
         mime=stored.mime,
@@ -300,7 +305,7 @@ async def create_note(
         fields=body.fields,
         portrait_auth_accepted=bool(body.portrait_auth_accepted),
     )
-    return jsonable_encoder(note_payload(note, user))
+    return jsonable_encoder(await serialize_note(session, note, user))
 
 
 @router.patch("/notes/{note_id}", tags=["notes"])
@@ -321,7 +326,7 @@ async def update_note(
         fields=body.fields,
         portrait_auth_accepted=body.portrait_auth_accepted,
     )
-    return jsonable_encoder(note_payload(note, user))
+    return jsonable_encoder(await serialize_note(session, note, user))
 
 
 @router.post("/notes/{note_id}/submit", tags=["notes"])
@@ -331,7 +336,7 @@ async def submit_note(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     note = await submit_note_row(session, user, note_id)
-    return jsonable_encoder(note_payload(note, user))
+    return jsonable_encoder(await serialize_note(session, note, user))
 
 
 @router.get("/me/notes", tags=["notes"])
