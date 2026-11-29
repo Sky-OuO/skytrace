@@ -8,6 +8,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.auth.backend import apply_login_cookie, clear_login_cookie
 from app.auth.deps import credentials_for, get_database_strategy, get_optional_user, get_user_manager, require_user
 from app.auth.manager import UserManager
+from app.auth.registration import RegistrationError, register_author
 from app.catalog import CHANNELS, CHANNEL_BY_CODE
 from app.domain import UNSORTED_SLUG
 from app.config import get_settings
@@ -284,13 +285,14 @@ async def search_page(
 ):
     from app.services.search import search_all
 
-    result = await search_all(session, q or "")
+    query = (q or "").strip()
+    result = await search_all(session, query)
     return render(
         request,
         "search.html",
         user,
         active="search",
-        q=q or "",
+        q=query,
         topics=result["topics"],
         works=result["works"],
     )
@@ -355,6 +357,56 @@ async def review_decide(
 @router.get("/ideas")
 async def ideas(request: Request, user: User | None = Depends(get_optional_user)):
     return render(request, "ideas.html", user, active="ideas")
+
+
+def _register_form(request: Request, *, next_url: str, error: str | None, email: str = "", display_name: str = "", status_code: int = 200):
+    return render(
+        request,
+        "register.html",
+        None,
+        status_code=status_code,
+        active="login",
+        next=next_url,
+        error=error,
+        email=email,
+        display_name=display_name,
+    )
+
+
+@router.get("/register")
+async def register_form(request: Request, next: str = "/", user: User | None = Depends(get_optional_user)):
+    target = safe_next(next)
+    if user is not None:
+        return RedirectResponse(target, status_code=303)
+    return _register_form(request, next_url=target, error=None)
+
+
+@router.post("/register")
+async def register_submit(
+    request: Request,
+    email: str = Form(""),
+    password: str = Form(""),
+    display_name: str = Form(""),
+    next: str = Form("/"),
+    session: AsyncSession = Depends(get_session),
+    strategy: DatabaseStrategy = Depends(get_database_strategy),
+):
+    target = safe_next(next)
+    try:
+        user = await register_author(session, email, password, display_name)
+    except RegistrationError as exc:
+        return _register_form(
+            request,
+            next_url=target,
+            error=exc.message,
+            email=email.strip(),
+            display_name=display_name.strip(),
+            status_code=exc.status_code,
+        )
+    token = await strategy.write_token(user)
+    response = RedirectResponse(target, status_code=303)
+    apply_login_cookie(response, token)
+    return response
 
 
 @router.get("/login")

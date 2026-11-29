@@ -9,39 +9,43 @@
   </form>
   <div id="search-live">
     {% if q %}
-      <section aria-labelledby="topic-results-heading">
-        <h2 id="topic-results-heading" class="block-title">题材</h2>
-        {% if topics %}
-          <ul class="note-list">
-            {% for topic in topics %}
-              <li>
-                <a href="/s/{{ topic.slug }}"><strong>{{ topic.name }}</strong></a>
-                <p class="quiet">{{ topic.tagline }}</p>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="empty-note">没有匹配的题材。</p>
-        {% endif %}
-      </section>
-      <section aria-labelledby="work-results-heading">
-        <h2 id="work-results-heading" class="block-title">成片</h2>
-        {% if works %}
-          <ul class="note-list">
-            {% for work in works %}
-              <li>
-                <a href="/s/{{ work.slug }}?work={{ work.id }}"><strong>{{ work.title }}</strong></a>
-                <p class="meta">{{ work.topic }} · {{ work.author }}</p>
-                {% if work.tip %}<p class="quiet">{{ work.tip }}</p>{% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="empty-note">没有匹配的成片。</p>
-        {% endif %}
-      </section>
+      {% if not topics and not works %}
+        <p class="empty-note">没有找到。</p>
+      {% else %}
+        <section aria-labelledby="topic-results-heading">
+          <h2 id="topic-results-heading" class="block-title">题材</h2>
+          {% if topics %}
+            <ul class="note-list">
+              {% for topic in topics %}
+                <li>
+                  <a href="/s/{{ topic.slug }}"><strong>{{ topic.name }}</strong></a>
+                  <p class="quiet">{{ topic.tagline }}</p>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-note">没有找到匹配的题材。</p>
+          {% endif %}
+        </section>
+        <section aria-labelledby="work-results-heading">
+          <h2 id="work-results-heading" class="block-title">成片</h2>
+          {% if works %}
+            <ul class="note-list">
+              {% for work in works %}
+                <li>
+                  <a href="/s/{{ work.slug }}?work={{ work.id }}"><strong>{{ work.title }}</strong></a>
+                  <p class="meta">{{ work.topic }} · {{ work.author }}</p>
+                  {% if work.tip %}<p class="quiet">{{ work.tip }}</p>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-note">没有找到匹配的成片。</p>
+          {% endif %}
+        </section>
+      {% endif %}
     {% else %}
-      <p class="lede">可以试：窗边人像、西餐厅、火车窗边、黄山、光明顶、黄山云海。</p>
+      <p class="lede">可以试：窗边人像、西餐厅、咖啡馆窗边、火车窗边、黄山、光明顶、黄山云海。</p>
     {% endif %}
   </div>
 {% endblock %}

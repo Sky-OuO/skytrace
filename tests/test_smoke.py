@@ -61,6 +61,7 @@ EXPECTED_FIELD_KEYS = {
     "posing": {"body_orientation", "contact_points", "light_relationship", "common_failures"},
 }
 API_PATHS = {
+    "/api/v1/auth/register",
     "/api/v1/auth/login",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
@@ -79,7 +80,7 @@ API_PATHS = {
     "/api/v1/search/parse",
     "/api/v1/publish/suggest",
 }
-PUBLIC_PAGES = ["/", "/c/landscape", "/c/portrait", "/search", "/login", "/s/sea-of-clouds-sunrise", "/s/window-light-portrait"]
+PUBLIC_PAGES = ["/", "/c/landscape", "/c/portrait", "/search", "/login", "/register", "/s/sea-of-clouds-sunrise", "/s/window-light-portrait"]
 
 
 def test_note_field_keys_match_spec():

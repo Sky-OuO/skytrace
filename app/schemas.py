@@ -17,6 +17,16 @@ class LoginIn(BaseModel):
         return value
 
 
+class RegisterIn(BaseModel):
+    """注册只收邮箱、密码和显示名。多出来的 role 等字段忽略，不能自封审核员。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    email: str = ""
+    password: str = ""
+    display_name: str = ""
+
+
 class NoteWriteIn(BaseModel):
     """写入骨架。第 1–2 天不落库，只用来区分缺字段和未开放。"""
 
