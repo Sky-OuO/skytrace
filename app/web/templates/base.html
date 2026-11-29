@@ -4,41 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#f7f5f2">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23141414'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
   <title>{% block title %}SkyTrace{% endblock %}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link href="https://db.onlinewebfonts.com/c/8cb707a9b8a73f8a7403336b861c3074?family=BubbledotICG-FinePos" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="/static/site.css">
   <script>document.documentElement.classList.add("js")</script>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="/static/site.js" defer></script>
 </head>
 <body hx-boost="true">
+  {% macro nav_links(active, current_user) -%}
+    <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>首页</a>
+    <a href="/portrait" {% if active == 'portrait' %}aria-current="page"{% endif %}>人像</a>
+    <a href="/landscape" {% if active == 'landscape' %}aria-current="page"{% endif %}>风光</a>
+    <a href="/search" {% if active == 'search' %}aria-current="page"{% endif %}>搜索</a>
+    <a href="/publish" {% if active == 'publish' %}aria-current="page"{% endif %}>记一笔</a>
+    {% if current_user and current_user.role == 'reviewer' %}
+      <a href="/review" {% if active == 'review' %}aria-current="page"{% endif %}>审核</a>
+    {% endif %}
+  {%- endmacro %}
   <a href="#content" class="sr-only">跳到正文</a>
-  <header class="topbar">
-    <div class="topbar-row">
-      <a class="brand" href="/">SkyTrace</a>
-      <nav class="nav" aria-label="主导航">
-        <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>首页</a>
-        <a href="/portrait" {% if active == 'portrait' %}aria-current="page"{% endif %}>人像</a>
-        <a href="/landscape" {% if active == 'landscape' %}aria-current="page"{% endif %}>风光</a>
-        <a href="/search" {% if active == 'search' %}aria-current="page"{% endif %}>搜索</a>
-        <a href="/publish" {% if active == 'publish' %}aria-current="page"{% endif %}>记一笔</a>
-        {% if current_user %}
+  <header class="site-header">
+    <div class="header-row">
+      <a class="logo" href="/" aria-label="SkyTrace">
+        <img src="/static/mark.svg" alt="" width="52" height="52">
+      </a>
+      <nav class="nav nav-pill" aria-label="主导航">
+        {{ nav_links(active, current_user) }}
+      </nav>
+      {% if current_user %}
+        <div class="account">
           <a href="/me" {% if active == 'me' %}aria-current="page"{% endif %}>{{ current_user.display_name }}</a>
-          {% if current_user.role == 'reviewer' %}
-            <a href="/review" {% if active == 'review' %}aria-current="page"{% endif %}>审核</a>
-          {% endif %}
           <form method="post" action="/logout" hx-boost="false">
             <button type="submit">登出</button>
           </form>
-        {% else %}
-          <a href="/login" {% if active == 'login' %}aria-current="page"{% endif %}>登录</a>
-        {% endif %}
-      </nav>
+        </div>
+      {% else %}
+        <a class="sign-in" href="/login" {% if active == 'login' %}aria-current="page"{% endif %}>登录</a>
+      {% endif %}
+      <button class="burger" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="打开菜单">
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </header>
-  <div class="topbar-space"></div>
-  <main id="content" class="wrap">
+  <div class="menu-overlay" hidden></div>
+  <div id="mobile-menu" class="menu-sheet" hidden>
+    <nav class="nav menu-links" aria-label="菜单">
+      {{ nav_links(active, current_user) }}
+    </nav>
+    <div class="menu-actions">
+      {% if current_user %}
+        <a class="sheet-account" href="/me">{{ current_user.display_name }}</a>
+        <form method="post" action="/logout" hx-boost="false">
+          <button class="sheet-logout" type="submit">登出</button>
+        </form>
+      {% else %}
+        <a class="sheet-account" href="/login">登录</a>
+        <a class="sheet-logout" href="/register">注册</a>
+      {% endif %}
+    </div>
+  </div>
+  <main id="content" class="{% block main_class %}page-wrap{% endblock %}">
     {% block content %}{% endblock %}
   </main>
   <footer class="foot">

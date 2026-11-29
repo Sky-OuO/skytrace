@@ -167,6 +167,34 @@ async def test_schema_indexes_and_search_vector(engine: AsyncEngine):
     assert "ix_subjects_search_vector" in (ROOT / "alembic" / "versions" / "0001_initial.py").read_text(encoding="utf-8")
 
 
+async def test_home_landing_keeps_skytrace_identity(client: AsyncClient):
+    home = await client.get("/")
+    text = home.text
+    assert "https://motionsites.org/assets/prompt-media/f1862a9c64d125907d30.mp4" in text
+    assert "BubbledotICG-FinePos" in text
+    assert "SkyTrace" in text
+    assert "同一题材" in text
+    assert "注册作者" in text
+    assert "题材" in text
+    assert "成片" in text
+    assert "地点例子" in text
+    assert 'data-count="' in text
+    assert "Intelligence Designed To Evolve" not in text
+    assert "Trusted by" not in text
+    assert "fa-microsoft" not in text
+    assert "fa-amazon" not in text
+    assert "fa-google" not in text
+    assert "Inference Time" not in text
+    assert "Platform Uptime" not in text
+    logged_in = await client.post("/api/v1/auth/login", json=AUTHOR)
+    assert logged_in.status_code == 200
+    author_home = await client.get("/")
+    assert "记一笔" in author_home.text
+    assert 'href="/publish"' in author_home.text
+    assert "演示作者" in author_home.text
+    await client.post("/api/v1/auth/logout")
+
+
 async def test_public_pages_and_navigation(client: AsyncClient):
     for path in PUBLIC_PAGES:
         response = await client.get(path)
