@@ -14,7 +14,7 @@ from app.domain import UNSORTED_SLUG
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
-from app.models import Subject, User
+from app.models import Note, Subject, SubjectExample, User
 from app.services.storage import resolve_storage_path
 from app.services.feed import load_feed
 from app.services.topics import approved_note_and_subject, public_subject, topic_context
@@ -36,6 +36,25 @@ def safe_next(value: str | None) -> str:
     if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
         return "/"
     return value
+
+
+async def public_counts(session: AsyncSession) -> dict[str, int]:
+    """首页底栏用的演示数字：公开题材、已通过成片、频道、地点例子。"""
+    topics = (
+        await session.execute(select(func.count()).select_from(Subject).where(Subject.slug != UNSORTED_SLUG))
+    ).scalar_one()
+    works = (
+        await session.execute(
+            select(func.count()).select_from(Note).where(Note.status == "approved", Note.type == "finished")
+        )
+    ).scalar_one()
+    examples = (await session.execute(select(func.count()).select_from(SubjectExample))).scalar_one()
+    return {
+        "topic_count": int(topics or 0),
+        "work_count": int(works or 0),
+        "channel_count": len(CHANNELS),
+        "example_count": int(examples or 0),
+    }
 
 
 def render(
@@ -62,6 +81,7 @@ async def home(
     session: AsyncSession = Depends(get_session),
 ):
     page = await load_feed(session, channel=channel, limit=6)
+    counts = await public_counts(session)
     return render(
         request,
         "home.html",
@@ -70,6 +90,8 @@ async def home(
         cards=page["items"],
         next_cursor=page["next_cursor"],
         feed_channel=channel or "",
+        landing=True,
+        **counts,
     )
 
 

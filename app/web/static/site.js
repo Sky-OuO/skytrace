@@ -7,17 +7,132 @@
     htmx.config.scrollBehavior = reduce ? "auto" : "smooth";
   }
 
-  function onScroll() {
-    document.documentElement.classList.toggle("is-scrolled", window.scrollY > 8);
-  }
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
-
   function phColor(key) {
     var h = 0;
     var text = String(key || "sky");
     for (var i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
-    return "hsl(32 8% " + (74 + (h % 12)) + "%)";
+    return "hsl(0 0% " + (12 + (h % 8)) + "%)";
+  }
+
+  function onScroll() {
+    var landing = document.querySelector(".page-home");
+    var threshold = landing ? window.innerHeight * 0.72 : 8;
+    document.documentElement.classList.toggle("is-scrolled", window.scrollY > threshold);
+  }
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  function closeMenu() {
+    var burger = document.querySelector(".burger");
+    var sheet = document.getElementById("mobile-menu");
+    var overlay = document.querySelector(".menu-overlay");
+    if (burger) {
+      burger.setAttribute("aria-expanded", "false");
+      burger.setAttribute("aria-label", "打开菜单");
+    }
+    if (sheet) sheet.hidden = true;
+    if (overlay) overlay.hidden = true;
+    document.body.classList.remove("menu-open");
+  }
+
+  function openMenu() {
+    var burger = document.querySelector(".burger");
+    var sheet = document.getElementById("mobile-menu");
+    var overlay = document.querySelector(".menu-overlay");
+    if (!burger || !sheet || !overlay) return;
+    burger.setAttribute("aria-expanded", "true");
+    burger.setAttribute("aria-label", "关闭菜单");
+    sheet.hidden = false;
+    overlay.hidden = false;
+    document.body.classList.add("menu-open");
+  }
+
+  document.addEventListener("click", function (event) {
+    var burger = event.target.closest(".burger");
+    if (burger) {
+      if (burger.getAttribute("aria-expanded") === "true") closeMenu();
+      else openMenu();
+      return;
+    }
+    if (event.target.closest(".menu-overlay")) closeMenu();
+    if (event.target.closest("#mobile-menu a, #mobile-menu button")) closeMenu();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") closeMenu();
+  });
+
+  window.addEventListener("resize", function () {
+    if (window.innerWidth > 720) closeMenu();
+  });
+
+  function playVideo() {
+    document.querySelectorAll(".bg-video").forEach(function (video) {
+      if (reduce) {
+        video.removeAttribute("autoplay");
+        video.pause();
+        return;
+      }
+      var pending = video.play();
+      if (pending && pending.catch) pending.catch(function () {});
+    });
+  }
+
+  function formatCount(value, decimals, suffix) {
+    return value.toFixed(decimals) + suffix;
+  }
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function countUp(el) {
+    if (el.dataset.counted) return;
+    el.dataset.counted = "1";
+    var target = Number(el.getAttribute("data-count"));
+    var decimals = Number(el.getAttribute("data-decimals") || "0");
+    var suffix = el.getAttribute("data-suffix") || "";
+    var index = Number(el.getAttribute("data-i") || "0");
+    if (!isFinite(target)) return;
+    if (reduce) {
+      el.textContent = formatCount(target, decimals, suffix);
+      return;
+    }
+    var duration = 1500 + index * 80;
+    var delay = 480 + index * 90;
+    var start = null;
+    function frame(now) {
+      if (start === null) start = now;
+      var elapsed = now - start - delay;
+      if (elapsed < 0) {
+        el.textContent = formatCount(0, decimals, suffix);
+        requestAnimationFrame(frame);
+        return;
+      }
+      var t = Math.min(1, elapsed / duration);
+      el.textContent = formatCount(target * easeOutCubic(t), decimals, suffix);
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function watchStats(root) {
+    (root || document).querySelectorAll("[data-count]").forEach(function (el) {
+      if (el.dataset.watched) return;
+      el.dataset.watched = "1";
+      if (reduce || !("IntersectionObserver" in window)) {
+        countUp(el);
+        return;
+      }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          countUp(entry.target);
+          io.disconnect();
+        });
+      }, { threshold: 0.25 });
+      io.observe(el);
+    });
   }
 
   function arm(img) {
@@ -136,11 +251,18 @@
   document.addEventListener("htmx:historyRestore", restoreFeedScroll);
   document.addEventListener("htmx:afterSettle", restoreFeedScroll);
   document.addEventListener("htmx:afterSettle", function () {
+    closeMenu();
+    onScroll();
     armAll();
     watchSections();
+    watchStats();
+    playVideo();
     document.querySelectorAll(".drop").forEach(bindDrop);
     document.querySelectorAll("form.publish-form").forEach(bindPublish);
     document.querySelectorAll("form.review-form").forEach(bindReview);
+    document.querySelectorAll(".nav a").forEach(function (link) {
+      if (link.getAttribute("aria-current") === "page") link.classList.add("is-on");
+    });
   });
   document.addEventListener("htmx:beforeRequest", function (event) {
     var el = event.detail.elt;
@@ -302,8 +424,11 @@
   }
 
   function boot() {
+    onScroll();
     armAll();
     watchSections();
+    watchStats();
+    playVideo();
     document.querySelectorAll(".drop").forEach(bindDrop);
     document.querySelectorAll("form.publish-form").forEach(bindPublish);
     document.querySelectorAll("form.review-form").forEach(bindReview);

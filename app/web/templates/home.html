@@ -1,29 +1,95 @@
 {% extends "base.html" %}
 {% block title %}SkyTrace · 摄影题材{% endblock %}
+{% block main_class %}{% if landing %}page-home{% else %}page-wrap{% endif %}{% endblock %}
 {% block content %}
-  {% if topics %}
-    <div class="topic-strip" aria-label="{{ channel_title }}题材">
-      {% for topic in topics %}
-        <a href="/s/{{ topic.slug }}">{{ topic.name }}</a>
-      {% endfor %}
-    </div>
+  {% if landing %}
+    <section class="landing" aria-label="开场">
+      <div class="bg" aria-hidden="true">
+        <video class="bg-video" autoplay muted loop playsinline>
+          <source src="https://motionsites.org/assets/prompt-media/f1862a9c64d125907d30.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="hero">
+        <div class="trust anim" style="--d: 0.05s">
+          <a class="trust-avatar" href="/portrait" style="z-index:1" aria-label="人像">
+            <span class="trust-core"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+          </a>
+          <a class="trust-avatar" href="/landscape" style="z-index:2" aria-label="风光">
+            <span class="trust-core"><i class="fa-solid fa-mountain" aria-hidden="true"></i></span>
+          </a>
+          <a class="trust-avatar" href="#feed-stage" style="z-index:4" aria-label="成片">
+            <span class="trust-core"><i class="fa-solid fa-camera" aria-hidden="true"></i></span>
+          </a>
+          <p class="trust-pill">{{ topic_count }} 个题材 · 人像与风光</p>
+        </div>
+        <h1 class="headline">
+          <span>SkyTrace</span>
+          <span>同一题材</span>
+        </h1>
+        <p class="subhead anim" style="--d: 0.28s">成片、踩点、用光和姿势写在同一页。人像与风光按题材看，不按店名拆开。</p>
+        <div class="cta-slot anim" style="--d: 0.4s">
+          {% if current_user %}
+            <a class="cta" href="/publish">记一笔</a>
+          {% else %}
+            <a class="cta" href="/register">注册作者</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="stats" aria-label="站内数字">
+        <article class="stat anim" style="--d: 0.5s">
+          <span class="stat-icon" aria-hidden="true">#</span>
+          <span class="stat-value" data-count="{{ topic_count }}" data-decimals="0" data-suffix="" data-i="0">{{ topic_count }}</span>
+          <span class="stat-label">题材</span>
+        </article>
+        <article class="stat anim" style="--d: 0.58s">
+          <span class="stat-icon" aria-hidden="true">+</span>
+          <span class="stat-value" data-count="{{ work_count }}" data-decimals="0" data-suffix="" data-i="1">{{ work_count }}</span>
+          <span class="stat-label">成片</span>
+        </article>
+        <article class="stat anim" style="--d: 0.66s">
+          <span class="stat-icon" aria-hidden="true">/</span>
+          <span class="stat-value" data-count="{{ channel_count }}" data-decimals="0" data-suffix="" data-i="2">{{ channel_count }}</span>
+          <span class="stat-label">频道</span>
+        </article>
+        <article class="stat anim" style="--d: 0.74s">
+          <span class="stat-icon" aria-hidden="true">*</span>
+          <span class="stat-value" data-count="{{ example_count }}" data-decimals="0" data-suffix="" data-i="3">{{ example_count }}</span>
+          <span class="stat-label">地点例子</span>
+        </article>
+      </div>
+    </section>
   {% endif %}
-  <div class="pills" aria-label="筛选">
-    <span class="sr-only">筛选</span>
-    <a href="/" data-feed-filter hx-get="/partials/feed" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/" {% if not feed_channel %}aria-current="page"{% endif %}>全部</a>
-    <a href="/?channel=portrait" data-feed-filter hx-get="/partials/feed?channel=portrait" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/?channel=portrait" {% if feed_channel == 'portrait' %}aria-current="page"{% endif %}>人像</a>
-    <a href="/?channel=landscape" data-feed-filter hx-get="/partials/feed?channel=landscape" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/?channel=landscape" {% if feed_channel == 'landscape' %}aria-current="page"{% endif %}>风光</a>
+  <div class="{% if landing %}feed-stage{% endif %}" {% if landing %}id="feed-stage"{% endif %}>
+    {% if landing %}
+      <h2 class="feed-heading">已通过的成片</h2>
+    {% else %}
+      <p class="kicker">频道</p>
+      <h1 class="page-title">{{ channel_title }}</h1>
+    {% endif %}
+    {% if topics %}
+      <div class="topic-strip" aria-label="{{ channel_title }}题材">
+        {% for topic in topics %}
+          <a href="/s/{{ topic.slug }}">{{ topic.name }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <div class="pills" aria-label="筛选">
+      <span class="sr-only">筛选</span>
+      <a href="/" data-feed-filter hx-get="/partials/feed" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/" {% if not feed_channel %}aria-current="page"{% endif %}>全部</a>
+      <a href="/?channel=portrait" data-feed-filter hx-get="/partials/feed?channel=portrait" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/?channel=portrait" {% if feed_channel == 'portrait' %}aria-current="page"{% endif %}>人像</a>
+      <a href="/?channel=landscape" data-feed-filter hx-get="/partials/feed?channel=landscape" hx-target="#feed" hx-swap="innerHTML" hx-push-url="/?channel=landscape" {% if feed_channel == 'landscape' %}aria-current="page"{% endif %}>风光</a>
+    </div>
+    {% if cards %}
+      <div id="feed" class="masonry">
+        {% for card in cards %}
+          {% include "partials/card.html" %}
+        {% endfor %}
+        {% if next_cursor %}
+          <div id="feed-sentinel" class="feed-sentinel" hx-get="/partials/feed?cursor={{ next_cursor }}{% if feed_channel %}&channel={{ feed_channel }}{% endif %}" hx-trigger="revealed" hx-swap="outerHTML"></div>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="empty-note">还没有已通过的成片。</p>
+    {% endif %}
   </div>
-  {% if cards %}
-    <div id="feed" class="masonry">
-      {% for card in cards %}
-        {% include "partials/card.html" %}
-      {% endfor %}
-      {% if next_cursor %}
-        <div id="feed-sentinel" class="feed-sentinel" hx-get="/partials/feed?cursor={{ next_cursor }}{% if feed_channel %}&channel={{ feed_channel }}{% endif %}" hx-trigger="revealed" hx-swap="outerHTML"></div>
-      {% endif %}
-    </div>
-  {% else %}
-    <p class="empty-note">还没有已通过的成片。</p>
-  {% endif %}
 {% endblock %}
