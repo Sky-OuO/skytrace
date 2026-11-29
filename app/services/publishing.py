@@ -120,7 +120,21 @@ def _photo_preview(media: Media, fallback: str = "") -> dict:
     }
 
 
+# 待审和已通过冻结。草稿、驳回可以改文字，也可以补图，再提交。
+EDITABLE_NOTE_STATUSES = frozenset({"draft", "rejected"})
+
+
+def ensure_note_editable(note: Note) -> None:
+    if note.status == "pending_review":
+        raise ApiError(409, "CONFLICT", "待审笔记不能修改")
+    if note.status == "approved":
+        raise ApiError(409, "CONFLICT", "已过审笔记不能直接修改")
+    if note.status not in EDITABLE_NOTE_STATUSES:
+        raise ApiError(409, "CONFLICT", "当前状态不能修改")
+
+
 def note_payload(note: Note, author: User | None = None, photos: list[Media] | None = None) -> dict:
+    """笔记形状。media 总是在，最多一张预览，和「我的笔记」、审核队列一致。"""
     payload = {
         "id": note.id,
         "subject_id": note.subject_id,
@@ -138,9 +152,13 @@ def note_payload(note: Note, author: User | None = None, photos: list[Media] | N
     }
     if author is not None:
         payload["author"] = {"id": author.id, "display_name": author.display_name}
-    if photos is not None:
-        payload["media"] = [_photo_preview(item, note.title) for item in photos[:1]]
+    payload["media"] = [_photo_preview(item, note.title) for item in (photos or [])[:1]]
     return payload
+
+
+async def serialize_note(session: AsyncSession, note: Note, author: User | None = None) -> dict:
+    shot = (await _first_photos(session, [note.id])).get(note.id)
+    return note_payload(note, author, [] if shot is None else [shot])
 
 
 async def _first_photos(session: AsyncSession, note_ids: list[UUID]) -> dict[UUID, Media]:
@@ -185,7 +203,7 @@ async def create_note(
         subject_id=subject.id,
         example_id=example_id,
         type=note_type,
-        title=(title or "").strip() or _auto_title(subject, note_type, body),
+        title=(title or "").strip() or auto_title(subject, note_type, body),
         body=(body or "").strip(),
         fields=clean,
         status="draft",
@@ -213,8 +231,7 @@ async def update_note(
         raise ApiError(404, "NOT_FOUND", "笔记不存在")
     if note.author_id != user.id:
         raise ApiError(403, "FORBIDDEN", "只能修改自己的笔记")
-    if note.status == "approved":
-        raise ApiError(409, "CONFLICT", "已过审笔记不能直接修改")
+    ensure_note_editable(note)
     if subject_id is not None:
         subject = await session.get(Subject, subject_id)
         if subject is None:
@@ -394,7 +411,7 @@ async def my_notes(session: AsyncSession, user: User) -> list[dict]:
     return items
 
 
-def _auto_title(subject: Subject, note_type: str, body: str | None) -> str:
+def auto_title(subject: Subject, note_type: str, body: str | None) -> str:
     kind = NOTE_TYPE_NAMES.get(note_type, "笔记")
     sentence = (body or "").strip().replace("\n", " ")
     if sentence:

@@ -1,6 +1,7 @@
-"""为每个编辑题材写已通过的成片，并画一张不重复的示例图。
+"""为当前种子清单里的题材写已通过的成片，并画一张不重复的示例图。
 
 文案只复述种子里的要点和示例名。窗边人像和山岳云海日出各至少三张。
+不在这份 JSON 里的题材不写示例笔记，也不把示例图补回去。用户投稿不在这里删除。
 重复执行会先清掉署名账号的旧示例笔记再重写，避免和上一版种子混在一起。
 """
 
@@ -215,11 +216,11 @@ async def _upsert_photo(
     return media
 
 
-async def seed_works(session: AsyncSession, helper: PasswordHelper) -> int:
+async def seed_works(session: AsyncSession, helper: PasswordHelper, *, slugs: set[str]) -> int:
     users = await _users(session, helper)
     await _clear_byline_notes(session, users)
     result = await session.execute(select(Subject).where(Subject.slug != "unsorted").order_by(Subject.slug))
-    subjects = list(result.scalars())
+    subjects = [subject for subject in result.scalars() if subject.slug in slugs]
     by_slug = {subject.slug: subject for subject in subjects}
     example_rows = list((await session.execute(select(SubjectExample).order_by(SubjectExample.sort_order))).scalars())
     grouped: dict = {}

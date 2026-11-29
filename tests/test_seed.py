@@ -72,7 +72,7 @@ async def test_seed_is_idempotent_and_hides_unsorted(engine):
         assert "人像笔记须声明展示授权" in (owner.notices or [])
 
 
-def test_prune_help_skips_subjects_that_still_have_notes():
+def test_prune_help_skips_subjects_that_still_have_user_notes():
     completed = subprocess.run(
         [sys.executable, "-m", "app.seed", "--help"],
         cwd=ROOT,
@@ -82,9 +82,10 @@ def test_prune_help_skips_subjects_that_still_have_notes():
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     text = completed.stdout
-    assert "没有笔记" in text
-    assert "仍有笔记的跳过" in text
+    assert "用户投稿" in text
+    assert "跳过" in text
     assert "笔记和图片都保留" in text
+    assert "示例笔记" in text
 
 
 async def test_demo_bootstrap_does_not_prune(monkeypatch):
@@ -212,6 +213,106 @@ async def test_prune_keeps_notes_on_removed_slugs_and_drops_empty_ones(engine):
     finally:
         await _purge_slug(factory, kept)
         await _purge_slug(factory, empty)
+
+
+async def test_prune_drops_seed_only_subjects_and_does_not_rewrite_user_slugs(engine):
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    seed_only = "zz-seed-only"
+    kept = "zz-user-kept"
+    try:
+        async with factory() as session:
+            author = (await session.execute(select(User).where(User.email == "author@skytrace.local"))).scalar_one()
+            byline = (await session.execute(select(User).where(User.email == "linxia@skytrace.local"))).scalar_one()
+            seed_subject = Subject(
+                slug=seed_only,
+                name="只剩示例笔记",
+                type="scene",
+                primary_channel="landscape",
+                condition_axes=[],
+                aliases=[],
+                notices=[],
+                pending_verify=[],
+                created_by=byline.id,
+            )
+            kept_subject = Subject(
+                slug=kept,
+                name="撤下但仍有用户投稿",
+                type="scene",
+                primary_channel="portrait",
+                condition_axes=[],
+                aliases=[],
+                notices=[],
+                pending_verify=[],
+                created_by=author.id,
+            )
+            session.add(seed_subject)
+            session.add(kept_subject)
+            await session.flush()
+            seed_note = Note(
+                author_id=byline.id,
+                subject_id=seed_subject.id,
+                type="finished",
+                title="示例成片应随题材清掉",
+                body="这是种子笔记",
+                fields={},
+                status="approved",
+                portrait_auth_accepted=False,
+                published_at=datetime(2020, 3, 1, tzinfo=timezone.utc),
+            )
+            user_note = Note(
+                author_id=author.id,
+                subject_id=kept_subject.id,
+                type="finished",
+                title="撤下题材上的用户笔记不能被示例图盖掉",
+                body="这张要留下来",
+                fields={},
+                status="approved",
+                portrait_auth_accepted=True,
+                published_at=datetime(2020, 3, 2, tzinfo=timezone.utc),
+            )
+            session.add(seed_note)
+            session.add(user_note)
+            await session.flush()
+            user_media = Media(
+                storage_key="uploads/zz-user-kept.png",
+                mime="image/png",
+                byte_size=4,
+                width=12,
+                height=16,
+                role="photo",
+                alt="撤下题材上的用户笔记不能被示例图盖掉",
+                note_id=user_note.id,
+                subject_id=kept_subject.id,
+                created_by=author.id,
+            )
+            session.add(user_media)
+            await session.commit()
+            seed_subject_id = seed_subject.id
+            kept_id = kept_subject.id
+            user_note_id = user_note.id
+            user_media_id = user_media.id
+        await seed(prune=True)
+        async with factory() as session:
+            assert await session.get(Subject, seed_subject_id) is None
+            assert await session.get(Subject, kept_id) is not None
+            surviving = await session.get(Note, user_note_id)
+            assert surviving is not None
+            assert surviving.body == "这张要留下来"
+            media = await session.get(Media, user_media_id)
+            assert media is not None
+            assert media.storage_key == "uploads/zz-user-kept.png"
+            leaked = list(
+                (await session.execute(select(Media).where(Media.storage_key.like("seed/zz-user-kept/%")))).scalars()
+            )
+            assert leaked == []
+            window = (
+                await session.execute(select(Media).where(Media.storage_key.like("seed/window-light-portrait/%")))
+            ).scalars().first()
+            assert window is not None
+        assert not (Path(os.environ["MEDIA_ROOT"]) / "seed" / kept / "0.png").exists()
+    finally:
+        await _purge_slug(factory, seed_only)
+        await _purge_slug(factory, kept)
 
 
 async def test_notes_on_current_subjects_survive_demo_restart(engine):

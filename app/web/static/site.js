@@ -316,7 +316,7 @@
     });
   }
 
-  function validatePublish(form) {
+  function validatePublish(form, drafting) {
     var ok = true;
     form.querySelectorAll(".is-invalid").forEach(function (el) { el.classList.remove("is-invalid"); });
     form.querySelectorAll(".field-error").forEach(function (el) { el.remove(); });
@@ -332,9 +332,11 @@
     }
     var picked = form.querySelector('input[name="subject_slug"]:checked');
     if (!picked) fail(form.querySelector("#topic-q") || form, "请选择题材，或选待归类");
+    if (drafting) return ok;
     var type = form.querySelector('[name="type"]');
     var file = form.querySelector('#image');
-    if (type && type.value === "finished" && file && (!file.files || !file.files.length)) {
+    var hasImage = form.getAttribute("data-has-image") === "1";
+    if (type && type.value === "finished" && file && !hasImage && (!file.files || !file.files.length)) {
       fail(file, "成片需要一张图");
     }
     form.querySelectorAll("[data-required]").forEach(function (field) {
@@ -367,14 +369,15 @@
     if (form.dataset.bound) return;
     form.dataset.bound = "1";
     form.addEventListener("submit", function (event) {
-      if (!validatePublish(form)) {
+      var submitter = event.submitter;
+      var drafting = !!(submitter && submitter.name === "action" && submitter.value === "draft");
+      if (!validatePublish(form, drafting)) {
         event.preventDefault();
         event.stopPropagation();
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      var submitter = event.submitter;
       var data = formData(form, submitter);
       var buttons = form.querySelectorAll("button");
       buttons.forEach(function (button) { button.disabled = true; });
@@ -384,11 +387,6 @@
           if (response.redirected && response.url) {
             navigating = true;
             window.location.assign(response.url);
-            return;
-          }
-          if (response.status >= 300 && response.status < 400) {
-            navigating = true;
-            window.location.assign(response.headers.get("Location") || "/me");
             return;
           }
           return response.text().then(function (html) {

@@ -626,7 +626,7 @@ body.menu-open { overflow: hidden; }
 }
 
 .lede, .quiet { color: #d0d0d0; font-size: var(--fs-2); }
-.lede a, .quiet a, .empty-note a { text-decoration: underline; text-underline-offset: 3px; }
+.lede a, .quiet a, .empty-note a, .note-list a { text-decoration: underline; text-underline-offset: 3px; }
 
 .kicker {
   margin: 0;

@@ -19,7 +19,7 @@ from app.services.storage import resolve_storage_path
 from app.services.feed import load_feed
 from app.services.topics import approved_note_and_subject, public_subject, topic_context
 from app.services.publishing import decide_ticket, find_topics, my_notes, pending_tickets
-from app.web.publish import accept_publish, publish_fields, render_publish, topic_picker
+from app.web.publish import accept_publish, publish_fields, render_edit, render_publish, topic_picker
 from app.web.templating import TEMPLATES
 from fastapi_users.authentication.strategy.db import DatabaseStrategy
 
@@ -259,6 +259,28 @@ async def publish_submit(
     session: AsyncSession = Depends(get_session),
 ):
     return await accept_publish(request, user, session)
+
+
+@router.get("/publish/{note_id}")
+async def publish_edit(
+    note_id: UUID,
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+    session: AsyncSession = Depends(get_session),
+):
+    if user is None:
+        return RedirectResponse(f"/login?next=/publish/{note_id}", status_code=303)
+    return await render_edit(request, user, session, note_id)
+
+
+@router.post("/publish/{note_id}")
+async def publish_edit_submit(
+    note_id: UUID,
+    request: Request,
+    user: User = Depends(require_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await accept_publish(request, user, session, note_id=note_id)
 
 
 @router.get("/partials/topic-picker")

@@ -8,13 +8,13 @@
   </label>
   {% for key, label, required in field_inputs %}
     <label class="field" for="field-{{ key }}">{{ label }}{% if required %}（必填）{% endif %}
-      <textarea id="field-{{ key }}" name="field_{{ key }}" rows="2" {% if required %}data-required="1"{% endif %}></textarea>
+      <textarea id="field-{{ key }}" name="field_{{ key }}" rows="2" {% if required %}data-required="1"{% endif %}>{{ fields.get(key, '') or '' }}</textarea>
     </label>
   {% endfor %}
 {% endif %}
 {% if needs_auth %}
   <label class="choice">
-    <input type="checkbox" name="portrait_auth" value="on">
+    <input type="checkbox" name="portrait_auth" value="on" {% if portrait_auth %}checked{% endif %}>
     可展示 / 肖像授权：画面里能认出的人已经同意公开展示
   </label>
 {% endif %}
